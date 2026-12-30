@@ -1,4 +1,4 @@
-// Pip the otter: how Pip looks, runs and jumps.
+// Pip the rabbit: how Pip looks, runs and jumps.
 
 import * as THREE from 'three';
 import { terrainHeight } from './layout';
@@ -10,8 +10,9 @@ const JUMP = 8.6;
 const GRAVITY = 23;
 const RADIUS = 0.36;
 
-const FUR = '#94613f';
-const CREAM = '#f3d7ae';
+const FUR = '#e4dad5';
+const CREAM = '#fffaf2';
+const PINK = '#ff9fae';
 
 export class Player {
   readonly group = new THREE.Group();
@@ -23,6 +24,7 @@ export class Player {
   private readonly body = new THREE.Group();
   private readonly legs: THREE.Mesh[] = [];
   private readonly arms: THREE.Mesh[] = [];
+  private readonly ears: THREE.Mesh[] = [];
   private readonly tail: THREE.Mesh;
   private readonly shade: THREE.Mesh;
   private vx = 0;
@@ -42,13 +44,13 @@ export class Player {
       .add(DISC, '#19a59b', { at: [0, 0.9, 0], size: [0.29, 0.13, 0.27] }) // scarf
       .add(BOX, '#19a59b', { at: [0.16, 0.76, 0.25], turn: [0.25, 0, 0.2], size: [0.13, 0.26, 0.06] })
       .add(ROUND, FUR, { at: [0, 1.16, 0.02], size: [0.36, 0.31, 0.33] }) // head
-      .add(ROUND, CREAM, { at: [0, 1.06, 0.24], size: [0.22, 0.15, 0.16] })
-      .add(BALL, '#3a231b', { at: [0, 1.14, 0.39], size: [0.08, 0.055, 0.05] });
+      .add(BALL, PINK, { at: [0, 1.13, 0.4], size: [0.055, 0.04, 0.035] })
+      .add(BOX, '#ffffff', { at: [0, 0.965, 0.37], size: [0.1, 0.1, 0.03] }); // front teeth
     for (const side of [-1, 1]) {
       torso
         .add(BALL, '#2a1a16', { at: [side * 0.17, 1.22, 0.29], size: [0.052, 0.07, 0.04] })
         .add(BALL, '#ffffff', { at: [side * 0.155, 1.245, 0.325], size: 0.018 })
-        .add(BALL, FUR, { at: [side * 0.33, 1.27, -0.02], size: [0.1, 0.1, 0.07] });
+        .add(ROUND, CREAM, { at: [side * 0.085, 1.05, 0.29], size: [0.115, 0.09, 0.1] }); // cheeks
     }
     // The straw hat.
     torso
@@ -57,10 +59,21 @@ export class Player {
       .add(DISC, '#e2553f', { at: [0, 1.44, -0.045], turn: [-0.12, 0, 0], size: [0.3, 0.08, 0.29] });
     this.body.add(torso.mesh({ receive: false }));
 
+    // Long ears that stick out through the hat.
+    for (const side of [-1, 1]) {
+      const ear = new Builder()
+        .add(ROUND, FUR, { at: [0, 0.36, 0], size: [0.12, 0.42, 0.075] })
+        .add(ROUND, PINK, { at: [0, 0.36, 0.04], size: [0.07, 0.32, 0.05] })
+        .mesh({ receive: false });
+      ear.position.set(side * 0.15, 1.5, -0.05);
+      this.ears.push(ear);
+      this.body.add(ear);
+    }
+
     for (const side of [-1, 1]) {
       const leg = new Builder()
         .add(BALL, FUR, { at: [0, -0.1, 0], size: [0.12, 0.16, 0.12] })
-        .add(BALL, '#7a4d31', { at: [0, -0.2, 0.07], size: [0.13, 0.07, 0.19] })
+        .add(BALL, CREAM, { at: [0, -0.2, 0.1], size: [0.13, 0.07, 0.25] }) // big feet
         .mesh({ receive: false });
       leg.position.set(side * 0.16, 0.27, 0);
       const arm = new Builder().add(BALL, FUR, { at: [0, -0.16, 0], size: [0.09, 0.22, 0.09] }).mesh({ receive: false });
@@ -69,11 +82,8 @@ export class Player {
       this.arms.push(arm);
       this.body.add(leg, arm);
     }
-    this.tail = new Builder()
-      .add(BALL, FUR, { at: [0, 0, -0.2], size: [0.13, 0.1, 0.27] })
-      .add(BALL, '#7a4d31', { at: [0, 0.04, -0.5], size: [0.09, 0.07, 0.24] })
-      .mesh({ receive: false });
-    this.tail.position.set(0, 0.38, -0.2);
+    this.tail = new Builder().add(ROUND, CREAM, { at: [0, 0, -0.08], size: 0.15 }).mesh({ receive: false });
+    this.tail.position.set(0, 0.42, -0.25);
     this.body.add(this.tail);
     this.group.add(this.body);
 
@@ -188,10 +198,18 @@ export class Player {
     this.cheering = Math.max(0, this.cheering - dt);
     this.squash += (0 - this.squash) * Math.min(1, dt * 11);
     this.body.scale.set(1 + this.squash * 0.6, 1 - this.squash, 1 + this.squash * 0.6);
-    this.body.position.y = this.grounded ? Math.abs(swing) * 0.09 * pace + (1 - pace) * Math.sin(this.stride) * 0.012 : 0;
+    this.body.position.y = this.grounded ? Math.abs(swing) * 0.2 * pace + (1 - pace) * Math.sin(this.stride) * 0.012 : 0;
     this.body.rotation.x = pace * 0.12;
     this.body.rotation.z = swing * 0.05 * pace;
-    this.tail.rotation.set(0.15 - pace * 0.2, Math.sin(this.stride * 0.8) * (0.25 + pace * 0.2), 0);
+    this.tail.rotation.y = Math.sin(this.stride * 0.8) * 0.3;
+    // The ears stream back at a run, fly up on the way down, and twitch at rest.
+    const back = this.grounded ? -0.12 - pace * 0.5 + swing * 0.1 * pace : THREE.MathUtils.clamp(this.fall * -0.05, -0.6, 0.25);
+    this.ears.forEach((ear, i) => {
+      const side = i ? 1 : -1;
+      const twitch = pace < 0.1 && Math.sin(this.stride * 0.5 + i * 2) > 0.96 ? 0.18 : 0;
+      ear.rotation.x += (back - ear.rotation.x) * Math.min(1, dt * 12);
+      ear.rotation.z = -side * (0.16 + twitch);
+    });
     this.legs.forEach((leg, i) => (leg.rotation.x = this.grounded ? (i ? 1 : -1) * swing * 0.95 * pace : i ? 0.6 : -0.5));
     this.arms.forEach((arm, i) => {
       const side = i ? 1 : -1;

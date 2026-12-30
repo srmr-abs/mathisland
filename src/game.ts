@@ -324,7 +324,7 @@ export class Game {
       this.wantLook.set(-3.4 * (1 - tall), 2.4 + tall * 2.5, z - 2); // room for the card beside the boat
     } else {
       // The sums are at the top of the screen, so the island sits a little below the middle.
-      const x = player.at.x * (0.5 - tall * 0.32);
+      const x = player.at.x * (0.5 - tall * 0.4);
       const z = player.at.z * 0.5 - 0.6;
       this.wantEye.set(x, 12 + tall * 8.5, z + 12 + tall * 2.5);
       this.wantLook.set(x, 0.8, z - 2.4 - tall * 0.8);
