@@ -49,12 +49,14 @@ export function startInput(canvas: HTMLCanvasElement, jumpButton: HTMLElement) {
   addEventListener('blur', letGo); // keyup never arrives after switching windows
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (drag.id !== -1) {
+    // The first finger always steers, even if the last one was never seen to lift.
+    if (drag.id !== -1 && !event.isPrimary) {
       jump = true; // a second finger taps while the first one steers
       return;
     }
     canvas.setPointerCapture(event.pointerId);
     Object.assign(drag, { id: event.pointerId, startX: event.clientX, startY: event.clientY });
+    drag.x = drag.y = 0;
     stick.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
     knob.style.transform = '';
   });
