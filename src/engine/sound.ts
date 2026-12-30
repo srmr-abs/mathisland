@@ -35,6 +35,7 @@ export const sounds = {
   jump: () => tone(330, { slide: 1.9, long: 0.16, volume: 0.18 }),
   thud: () => tone(120, { slide: 0.5, long: 0.12, volume: 0.35, type: 'sine' }),
   right: () => tune([523, 659, 784, 1047], 0.07),
+  pick: () => tone(587, { long: 0.12, volume: 0.22 }),
   mend: () => tune([392, 587], 0.08, 0.12),
   wrong: () => {
     tone(220, { slide: 0.7, long: 0.22 });

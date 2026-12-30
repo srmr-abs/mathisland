@@ -1,14 +1,28 @@
-// The sums. No Three.js and no page in this file, so it can be tested alone.
+// The questions. No Three.js and no page in this file, so it can be tested alone.
 
 export type Level = 0 | 1 | 2;
 
 export interface Sum {
+  kind: 'sum';
   question: string;
   answer: number;
   /** Four different numbers, one of them the answer. */
   options: number[];
   hint: string;
 }
+/** Four numbers to put in order. */
+export interface Sort {
+  kind: 'sort';
+  numbers: number[];
+  ordered: number[];
+  down: boolean;
+}
+/** Numbers to pair with groups of that many dots. */
+export interface Match {
+  kind: 'match';
+  numbers: number[];
+}
+export type Task = Sum | Sort | Match;
 
 let random = Math.random;
 /** Tests pass their own generator to get the same numbers every time. */
@@ -24,7 +38,7 @@ export function shuffle<T>(list: T[]) {
   return list;
 }
 
-type Draft = Omit<Sum, 'options'> & { near: number[] };
+type Draft = Omit<Sum, 'options' | 'kind'> & { near: number[] };
 
 const plus = (a: number, b: number): Draft => {
   const tens = b - (b % 10);
@@ -79,7 +93,7 @@ const KINDS: Record<Level, ((step: number) => Draft)[]> = {
   ],
 };
 
-export function makeSum(level: Level, step: number): Sum {
+function makeSum(level: Level, step: number): Sum {
   const kinds = KINDS[level];
   const { question, answer, hint, near } = kinds[step % kinds.length](step);
   const options = new Set([answer]);
@@ -87,5 +101,32 @@ export function makeSum(level: Level, step: number): Sum {
     if (options.size < 4 && answer + gap > 0) options.add(answer + gap);
   }
   for (let n = answer + 3; options.size < 4; n++) options.add(n);
-  return { question, answer, hint, options: shuffle([...options]) };
+  return { kind: 'sum', question, answer, hint, options: shuffle([...options]) };
+}
+
+/** `count` different numbers. */
+function different(count: number, from: number, to: number) {
+  const numbers = new Set<number>();
+  while (numbers.size < count) numbers.add(int(from, to));
+  return [...numbers];
+}
+
+function makeSort(): Sort {
+  const numbers = different(4, 1, 20);
+  const down = random() < 0.4;
+  return { kind: 'sort', numbers, down, ordered: [...numbers].sort((a, b) => (down ? b - a : a - b)) };
+}
+
+const makeMatch = (): Match => ({ kind: 'match', numbers: different(3, 2, 9) });
+
+/** How many questions each level has. */
+export const QUESTIONS: Record<Level, number> = { 0: 5, 1: 10, 2: 10 };
+
+/** Easy goes through adding, sorting, taking away and matching, then one more of any kind. */
+export function makeTask(level: Level, step: number): Task {
+  if (level > 0) return makeSum(level, step);
+  const turn = step < 4 ? step : int(0, 3);
+  if (turn === 1) return makeSort();
+  if (turn === 3) return makeMatch();
+  return makeSum(0, turn === 0 ? 2 : 3); // even steps add, odd steps take away
 }

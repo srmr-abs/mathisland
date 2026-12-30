@@ -1,24 +1,32 @@
-// Four crates with numbers on them. One holds the answer.
+// The crates that the player runs to, with numbers or dots on them.
 
 import * as THREE from 'three';
 import { CRATE_SPOTS, terrainHeight } from './layout';
-import { Label } from './label';
+import { Label, type LabelLook } from './label';
 import { shuffle } from './maths';
 import { BOX, Builder } from './paint';
 
-interface Crate {
+/** What a crate shows. */
+export interface Face {
+  value: number;
+  dots?: boolean;
+}
+
+export interface Crate extends Required<Face> {
   group: THREE.Group;
   label: Label;
-  value: number;
   /** below 0: waiting to fall, 0 to 1: falling, 1: on the ground */
   drop: number;
   /** 0 while it stands, then rises to 1 as it vanishes */
   gone: number;
   on: boolean;
+  /** False after a touch, until the player has stepped away. */
+  ready: boolean;
 }
 
 const SIZE = 1.05;
 const REACH = 1.02;
+const MOST = 6;
 
 export class Crates {
   private readonly crates: Crate[] = [];
@@ -33,7 +41,7 @@ export class Crates {
       builder.add(BOX, '#9c6734', { at: [0, x > 0 ? SIZE * 0.95 : 0.06, 0], size: [SIZE, 0.13, SIZE] });
     }
     const first = builder.mesh();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < MOST; i++) {
       const group = new THREE.Group();
       const label = new Label(1.25, 2);
       group.add(i ? new THREE.Mesh(first.geometry, first.material) : first);
@@ -42,22 +50,22 @@ export class Crates {
       group.add(label.sprite);
       group.visible = false;
       scene.add(group);
-      this.crates.push({ group, label, value: 0, drop: 0, gone: 0, on: false });
+      this.crates.push({ group, label, value: 0, dots: false, drop: 0, gone: 0, on: false, ready: true });
     }
   }
 
   /** Drops a new set, away from the player. */
-  deal(values: number[], playerX: number, playerZ: number) {
+  deal(faces: Face[], playerX: number, playerZ: number) {
+    this.clear();
     const spots = shuffle(CRATE_SPOTS.filter(([x, z]) => Math.hypot(x - playerX, z - playerZ) > 2.6));
-    this.crates.forEach((crate, i) => {
+    shuffle([...faces]).forEach(({ value, dots = false }, i) => {
+      const crate = this.crates[i];
       const [x, z] = spots[i];
-      crate.value = values[i];
-      crate.label.set(String(values[i]), 'board');
+      Object.assign(crate, { value, dots, drop: -i * 0.12, gone: 0, on: true, ready: true });
+      crate.label.set(String(value), 'board', dots);
       crate.group.position.set(x, 30, z);
       crate.group.scale.setScalar(1);
-      crate.group.visible = crate.on = true;
-      crate.drop = -i * 0.12;
-      crate.gone = 0;
+      crate.group.visible = true;
     });
   }
 
@@ -65,26 +73,33 @@ export class Crates {
     for (const crate of this.crates) crate.on = crate.group.visible = false;
   }
 
-  /** The number on the crate that the player touches, or null. */
-  touched(at: THREE.Vector3): number | null {
+  /** The crate that the player has just run into, or null. */
+  touched(at: THREE.Vector3): Crate | null {
+    let hit: Crate | null = null;
     for (const crate of this.crates) {
-      if (!crate.on || crate.drop < 1 || at.y > crate.group.position.y + SIZE + 0.2) continue;
-      if (Math.hypot(at.x - crate.group.position.x, at.z - crate.group.position.z) < REACH) return crate.value;
+      if (!crate.on || crate.drop < 1) continue;
+      const gap = Math.hypot(at.x - crate.group.position.x, at.z - crate.group.position.z);
+      if (gap > REACH + 0.4) crate.ready = true;
+      if (hit || !crate.ready || gap > REACH || at.y > crate.group.position.y + SIZE + 0.2) continue;
+      crate.ready = false;
+      hit = crate;
     }
-    return null;
+    return hit;
   }
 
-  find(value: number) {
-    return this.crates.find((crate) => crate.value === value)!.group.position;
+  look(crate: Crate, look: LabelLook) {
+    crate.label.set(String(crate.value), look, crate.dots);
   }
 
-  /** Opens one crate. A right answer takes the others away too. */
-  open(value: number, right: boolean) {
-    for (const crate of this.crates) {
-      if (!crate.on || (crate.value !== value && !right)) continue;
-      crate.on = false;
-      if (crate.value === value) crate.label.set(String(value), right ? 'good' : 'bad');
-    }
+  /** Opens one crate, which then vanishes. */
+  open(crate: Crate, right: boolean) {
+    crate.on = false;
+    this.look(crate, right ? 'good' : 'bad');
+  }
+
+  /** Takes away the ones that are left. */
+  finish() {
+    for (const crate of this.crates) crate.on = false;
   }
 
   update(dt: number) {

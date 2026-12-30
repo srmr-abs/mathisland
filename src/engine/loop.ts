@@ -10,7 +10,7 @@ export function startLoop({ renderer, scene, camera }: Stage, update: (dt: numbe
   let slow = 0;
   renderer.setAnimationLoop((now) => {
     timer.update(now);
-    const real = timer.getDelta();
+    const real = Math.max(0, timer.getDelta()); // the first one can come out just below 0
     // A phone that can't keep up gets a coarser picture instead of a slower game.
     slow = Math.max(0, slow + (real > 0.028 ? 1 : -1.5));
     if (slow > 60 && renderer.getPixelRatio() > 1) {

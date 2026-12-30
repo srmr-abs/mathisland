@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { Boat, PIECES } from './boat';
 import { Crab } from './crab';
-import { Crates } from './crates';
+import { Crates, type Crate } from './crates';
 import { clearInput, endInputFrame, input } from './engine/input';
 import { isMuted, mute, sounds } from './engine/sound';
 import type { Stage } from './engine/stage';
 import { redrawLabels } from './label';
 import { BOAT } from './layout';
-import { makeSum, type Level, type Sum } from './maths';
+import { QUESTIONS, makeTask, type Level, type Task } from './maths';
 import { clock } from './paint';
 import { Player } from './player';
 import { createScenery } from './scenery';
@@ -53,9 +53,11 @@ export class Game {
   private readonly wantLook = new THREE.Vector3();
   private time = 0;
   private state: Saved = { level: 0, right: 0, hearts: HEARTS, first: 0, time: 0, missed: [] };
-  private sum: Sum | null = null;
-  private clean = true; // no wrong answer yet for this sum
-  private next = 0; // seconds until the next sum, or 0
+  private task: Task | null = null;
+  private placed = 0; // how many numbers are in order, or pairs matched
+  private held: Crate | null = null; // the first crate of a pair
+  private clean = true; // no wrong answer yet for this question
+  private next = 0; // seconds until the next question, or 0
   private tips = false;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -93,20 +95,29 @@ export class Game {
   /** `held` starts it paused. */
   start(state: Saved, held = false) {
     this.state = state;
+    state.right = Math.min(state.right, this.questions);
     this.mode = 'play';
     this.paused = false;
     clearInput();
-    this.boat.reset(state.right);
+    this.boat.reset(state.right * this.pieces);
     this.player.place(...START);
     this.crab.leave();
     if (state.right >= CRAB_FROM) this.crab.enter();
     ui.play();
     ui.hearts(state.hearts, HEARTS);
-    ui.mended(state.right, PIECES);
-    if (state.right >= PIECES) return this.launch();
+    ui.mended(state.right, this.questions);
+    if (state.right >= this.questions) return this.launch();
     this.deal();
     if (state.right === 0) this.say('Run to the crate with the right answer.');
     if (held) this.pause();
+  }
+
+  private get questions() {
+    return QUESTIONS[this.state.level];
+  }
+  /** Boat pieces for each right answer. */
+  private get pieces() {
+    return PIECES / this.questions;
   }
 
   /** The game under way, or null in a menu. */
@@ -120,7 +131,7 @@ export class Game {
     clearInput();
     ui.card({
       title: 'Paused',
-      text: `${this.state.right} of ${PIECES} boat pieces back.`,
+      text: `${this.state.right} of ${this.questions} questions done.`,
       actions: [
         { label: 'Keep playing', run: () => this.resume() },
         {
@@ -150,7 +161,8 @@ export class Game {
 
   private finish(won: boolean) {
     const { level, right, first, time, missed } = this.state;
-    const stars = first >= 9 ? 3 : first >= 6 ? 2 : 1;
+    const all = this.questions;
+    const stars = first >= all * 0.9 ? 3 : first >= all * 0.6 ? 2 : 1;
     this.mode = won ? 'end' : 'over';
     clearInput();
     ui.hideHud();
@@ -158,7 +170,7 @@ export class Game {
     const clockText = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
     ui.card({
       title: won ? 'Sailing home!' : 'Out of hearts',
-      text: won ? `${first} of ${PIECES} right on the first go, in ${clockText}.` : `You won back ${right} of ${PIECES} boat pieces.`,
+      text: won ? `${first} of ${all} right on the first go, in ${clockText}.` : `You got ${right} of ${all} right. Your boat is still waiting.`,
       stars: won ? stars : undefined,
       missed: missed.slice(-6),
       sunset: won,
@@ -177,44 +189,130 @@ export class Game {
   }
 
   private deal() {
-    let sum = makeSum(this.state.level, this.state.right);
-    while (sum.question === this.sum?.question) sum = makeSum(this.state.level, this.state.right);
-    this.sum = sum;
+    const { level, right } = this.state;
+    const last = this.task;
+    let task = makeTask(level, right);
+    while (task.kind === 'sum' && last?.kind === 'sum' && task.question === last.question) task = makeTask(level, right);
+    this.task = task;
     this.clean = true;
-    this.next = 0;
-    ui.sum(`${sum.question} = ?`);
+    this.placed = this.next = 0;
+    this.held = null;
     this.say('');
-    this.crates.deal(sum.options, this.player.at.x, this.player.at.z);
+    const { x, z } = this.player.at;
+    if (task.kind === 'sum') {
+      ui.sum(`${task.question} = ?`);
+      this.crates.deal(task.options.map((value) => ({ value })), x, z);
+    } else if (task.kind === 'sort') {
+      ui.sum(this.orderSoFar());
+      this.say(task.down ? 'Run to the crates from biggest to smallest.' : 'Run to the crates from smallest to biggest.');
+      this.crates.deal(task.numbers.map((value) => ({ value })), x, z);
+    } else {
+      ui.sum('Match the pairs', 'words');
+      this.say('Touch a number, then the crate with that many dots.');
+      this.crates.deal(task.numbers.flatMap((value) => [{ value }, { value, dots: true }]), x, z);
+    }
   }
 
-  private answer(value: number) {
-    const sum = this.sum!;
-    const { state } = this;
-    const at = this.crates.find(value);
-    const right = value === sum.answer;
-    this.crates.open(value, right);
-    this.sparks.burst(at.x, at.y + 0.6, at.z, right ? WOOD : PUFF, right ? 26 : 18, { speed: right ? 5 : 3 });
-    if (right) {
-      state.right++;
-      if (this.clean) state.first++;
-      this.boat.mend(at.x, at.y + 0.8, at.z);
-      this.player.cheer();
-      sounds.right();
-      ui.sum(`${sum.question} = ${sum.answer}`, 'good');
-      this.say('');
-      this.next = 1.5;
-      if (state.right === CRAB_FROM) {
-        this.crab.enter();
-        this.say('Watch out for the crab! Jump on it to tip it over.');
+  /** The numbers put in order, with a question mark for each one still to come: 3 < 5 < ? < ? */
+  private orderSoFar() {
+    if (this.task?.kind !== 'sort') return '';
+    const { ordered, down } = this.task;
+    return ordered.map((n, i) => (i < this.placed ? n : '?')).join(down ? ' > ' : ' < ');
+  }
+
+  private touch(crate: Crate) {
+    const task = this.task!;
+    if (task.kind === 'sum') {
+      const right = crate.value === task.answer;
+      this.crates.open(crate, right);
+      if (right) {
+        ui.sum(`${task.question} = ${task.answer}`, 'good');
+        this.solved(crate);
+      } else {
+        ui.sum(`${task.question} = ?`, 'bad');
+        this.puff(crate, false);
+        this.wrong(`${task.question} = ${task.answer}`, task.hint);
       }
+    } else if (task.kind === 'sort') {
+      if (crate.value === task.ordered[this.placed]) {
+        this.placed++;
+        this.crates.open(crate, true);
+        const done = this.placed === task.ordered.length;
+        ui.sum(this.orderSoFar(), done ? 'good' : '');
+        if (done) this.solved(crate);
+        else this.step(crate);
+      } else {
+        ui.sum(this.orderSoFar(), 'bad');
+        this.wrong(task.ordered.join(task.down ? ' > ' : ' < '), `Not ${crate.value} yet. Look for the ${task.down ? 'biggest' : 'smallest'} number left.`);
+      }
+    } else if (!this.held) {
+      this.held = crate;
+      this.crates.look(crate, 'held');
+      this.say(crate.dots ? 'Now find the number for those dots.' : `Now find the crate with ${crate.value} dots.`);
+      sounds.pick();
     } else {
-      if (this.clean) state.missed.push(`${sum.question} = ${sum.answer}`);
-      this.clean = false;
-      sounds.wrong();
-      ui.sum(`${sum.question} = ?`, 'bad');
-      this.say(sum.hint);
-      this.hurt();
+      const first = this.held;
+      if (first === crate) return;
+      this.held = null;
+      if (first.value === crate.value) {
+        this.placed++;
+        this.crates.open(first, true);
+        this.crates.open(crate, true);
+        this.puff(first, true);
+        if (this.placed === task.numbers.length) {
+          ui.sum('All matched!', 'good');
+          this.solved(crate);
+        } else {
+          this.step(crate);
+          this.say(`${crate.value} matches ${crate.value} dots. Find the next pair.`);
+        }
+      } else {
+        this.crates.look(first, 'board');
+        ui.sum('Match the pairs', 'bad');
+        const number = first.dots ? crate : first;
+        const text = first.dots && crate.dots ? 'Those are both dots. Pair dots with a number.' : !first.dots && !crate.dots ? 'Those are both numbers. Pair a number with dots.' : 'Count the dots again. There are five in a full row.';
+        this.wrong(`${number.value} = ${'●'.repeat(number.value)}`, text);
+      }
     }
+  }
+
+  private puff(crate: Crate, right: boolean) {
+    const at = crate.group.position;
+    this.sparks.burst(at.x, at.y + 0.6, at.z, right ? WOOD : PUFF, right ? 26 : 18, { speed: right ? 5 : 3 });
+  }
+
+  /** Part of the way there. */
+  private step(crate: Crate) {
+    this.puff(crate, true);
+    sounds.mend();
+  }
+
+  private solved(crate: Crate) {
+    const { state } = this;
+    const at = crate.group.position;
+    state.right++;
+    if (this.clean) state.first++;
+    this.puff(crate, true);
+    this.crates.finish();
+    this.boat.mend(at.x, at.y + 0.8, at.z, this.pieces);
+    ui.mended(state.right, this.questions, true);
+    this.player.cheer();
+    sounds.right();
+    this.say('');
+    this.next = 1.6;
+    if (state.right === CRAB_FROM) {
+      this.crab.enter();
+      this.say('Watch out for the crab! Jump on it to tip it over.');
+      this.next = 3; // time to read that
+    }
+  }
+
+  private wrong(answer: string, hint: string) {
+    if (this.clean) this.state.missed.push(answer);
+    this.clean = false;
+    sounds.wrong();
+    this.say(hint);
+    this.hurt();
   }
 
   private hurt() {
@@ -229,7 +327,7 @@ export class Game {
 
   private launch() {
     this.mode = 'board';
-    this.sum = null;
+    this.task = null;
     this.crab.leave();
     this.crates.clear();
     ui.sum('Run to your boat!', 'words');
@@ -268,11 +366,11 @@ export class Game {
 
     if (this.next > 0) {
       this.next -= dt;
-      if (this.next <= 0) state.right >= PIECES ? this.launch() : this.deal();
+      if (this.next <= 0) state.right >= this.questions ? this.launch() : this.deal();
       return;
     }
-    const value = this.crates.touched(player.at);
-    if (value !== null) this.answer(value);
+    const crate = this.crates.touched(player.at);
+    if (crate) this.touch(crate);
     else if (this.tips && this.clean && state.time > 5 && state.right === 0) this.say('');
   }
 
@@ -293,7 +391,6 @@ export class Game {
     if (this.crates.landed) sounds.thud();
     if (this.boat.update(dt)) {
       sounds.mend();
-      ui.mended(this.state.right, PIECES, true);
       this.sparks.burst(BOAT.x, 2, BOAT.z, WOOD, 14, { speed: 3 });
     }
     if (this.mode === 'sail' || this.mode === 'end') {
@@ -305,7 +402,7 @@ export class Game {
     }
     this.sparks.update(dt);
     const sailing = this.mode === 'sail' || this.mode === 'end';
-    this.sky.update(dt, sailing ? 1 : this.mode === 'title' ? 0 : (this.state.right / PIECES) * 0.7);
+    this.sky.update(dt, sailing ? 1 : this.mode === 'title' ? 0 : (this.state.right / this.questions) * 0.7);
     this.film(dt);
   }
 
@@ -324,9 +421,11 @@ export class Game {
       this.wantLook.set(-3.4 * (1 - tall), 2.4 + tall * 2.5, z - 2); // room for the card beside the boat
     } else {
       // The sums are at the top of the screen, so the island sits a little below the middle.
-      const x = player.at.x * (0.5 - tall * 0.4);
+      // On a phone held upright the camera keeps still sideways and backs off until every crate is in view.
+      const x = player.at.x * 0.5 * (1 - tall);
+      const back = Math.max(1, 0.5 / camera.aspect) * (1 + tall * 0.08);
       const z = player.at.z * 0.5 - 0.6;
-      this.wantEye.set(x, 12 + tall * 8.5, z + 12 + tall * 2.5);
+      this.wantEye.set(x, (12 + tall * 8.5) * back, z + (12 + tall * 2.5) * back);
       this.wantLook.set(x, 0.8, z - 2.4 - tall * 0.8);
     }
     const speed = this.time < 0.1 ? 1 : Math.min(1, dt * (this.mode === 'play' || this.mode === 'board' ? 4 : 1.6));

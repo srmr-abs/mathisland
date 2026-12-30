@@ -2,10 +2,11 @@
 
 import * as THREE from 'three';
 
-export type LabelLook = 'board' | 'good' | 'bad';
+export type LabelLook = 'board' | 'good' | 'bad' | 'held';
 const LOOKS: Record<LabelLook, { fill: string; edge: string; text: string }> = {
   board: { fill: '#fff3d1', edge: '#7a4a25', text: '#3b2413' },
   good: { fill: '#c9f59b', edge: '#2c7a2f', text: '#1c4d1f' },
+  held: { fill: '#ffcf3f', edge: '#7a4a25', text: '#3b2413' },
   bad: { fill: '#ffc2b3', edge: '#a92f1f', text: '#6d1a0f' },
 };
 
@@ -22,6 +23,7 @@ export class Label {
   private readonly texture: THREE.CanvasTexture;
   private text = '';
   private look: LabelLook = 'board';
+  private dots = false;
 
   /** `tall` is the height in the world. `wide` is how many times wider than tall it can get. */
   constructor(private readonly tall: number, private readonly wide = 2) {
@@ -37,9 +39,11 @@ export class Label {
     everyLabel.add(this);
   }
 
-  set(text: string, look: LabelLook = 'board') {
-    if (text === this.text && look === this.look) return this;
+  /** With `dots`, the text is a number from 1 to 10, shown as that many dots. */
+  set(text: string, look: LabelLook = 'board', dots = false) {
+    if (text === this.text && look === this.look && dots === this.dots) return this;
     this.text = text;
+    this.dots = dots;
     this.look = look;
     this.draw();
     return this;
@@ -55,7 +59,8 @@ export class Label {
     const { width } = this.canvas;
     const { fill, edge, text } = LOOKS[this.look];
     pen.clearRect(0, 0, width, H);
-    if (this.text) {
+    if (this.dots) this.drawDots(pen, Number(this.text));
+    else if (this.text) {
       let size = 88;
       pen.font = `800 ${size}px ${FONT}`;
       const room = width - 52;
@@ -78,5 +83,28 @@ export class Label {
       pen.fillText(this.text, width / 2, H / 2 + size * 0.33);
     }
     this.texture.needsUpdate = true;
+  }
+
+  /** Rows of five, the way a ten frame shows them, so they are quick to count. */
+  private drawDots(pen: CanvasRenderingContext2D, count: number) {
+    const { width } = this.canvas;
+    const { fill, edge } = LOOKS[this.look];
+    const board = Math.min(5, count) * 31 + 34;
+    pen.beginPath();
+    pen.roundRect((width - board) / 2, 7, board, H - 14, 30);
+    pen.fillStyle = fill;
+    pen.fill();
+    pen.lineWidth = 9;
+    pen.strokeStyle = edge;
+    pen.stroke();
+    pen.fillStyle = '#e2553f';
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / 5);
+      const x = width / 2 + ((i % 5) - (Math.min(5, count) - 1) / 2) * 31;
+      const y = count > 5 ? H / 2 + (row ? 18 : -18) : H / 2;
+      pen.beginPath();
+      pen.arc(x, y, 13, 0, Math.PI * 2);
+      pen.fill();
+    }
   }
 }

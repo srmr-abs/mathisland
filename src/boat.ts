@@ -1,4 +1,4 @@
-// The broken boat on the north beach. Every right answer puts back one of its ten pieces.
+// The broken boat on the north beach. Right answers put its ten pieces back.
 
 import * as THREE from 'three';
 import { BOAT, terrainHeight } from './layout';
@@ -14,6 +14,7 @@ export class Boat {
   private readonly from = new THREE.Vector3();
   private flying = -1;
   private flown = 0;
+  private waiting = 0; // pieces that follow the one in the air
   private time = 0;
   private count = 0;
   private sailed = -1;
@@ -64,6 +65,7 @@ export class Boat {
   reset(count: number) {
     this.count = count;
     this.flying = -1;
+    this.waiting = 0;
     this.sailed = -1;
     this.group.position.set(BOAT.x, terrainHeight(BOAT.x, BOAT.z) - 0.02, BOAT.z);
     this.group.rotation.set(0, 0.32, 0.05);
@@ -75,13 +77,23 @@ export class Boat {
     });
   }
 
-  /** Sends the next piece from a place in the world to its place on the boat. */
-  mend(x: number, y: number, z: number) {
+  /** Sends the next pieces, one after the other, from a place in the world to their places on the boat. */
+  mend(x: number, y: number, z: number, pieces: number) {
     this.land();
-    this.flying = this.count++;
-    this.flown = 0;
+    while (this.waiting > 0) {
+      this.launch();
+      this.land();
+    }
     this.group.updateMatrixWorld();
     this.group.worldToLocal(this.from.set(x, y, z));
+    this.waiting = pieces;
+    this.launch();
+  }
+
+  private launch() {
+    this.waiting--;
+    this.flying = this.count++;
+    this.flown = 0;
     this.pieces[this.flying].visible = true;
   }
 
@@ -136,6 +148,7 @@ export class Boat {
     mesh.scale.setScalar(0.5 + ease * 0.5);
     if (t < 1) return false;
     this.land();
+    if (this.waiting > 0) this.launch();
     return true;
   }
 }

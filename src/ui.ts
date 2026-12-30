@@ -19,9 +19,9 @@ const STAR = (out: boolean) =>
 const starRow = (count: number) => [1, 2, 3].map((n) => STAR(n > count)).join('');
 
 export const LEVELS: { name: string; about: string }[] = [
-  { name: 'Easy', about: 'Add and take away small numbers' },
-  { name: 'Medium', about: 'Times tables and two-digit sums' },
-  { name: 'Hard', about: 'Bigger tables and mixed sums' },
+  { name: 'Easy', about: '5 questions: add, take away, sort, match' },
+  { name: 'Medium', about: '10 questions: tables, two-digit sums' },
+  { name: 'Hard', about: '10 questions: bigger tables, mixed sums' },
 ];
 
 export interface Card {
@@ -62,7 +62,7 @@ export const ui = {
   },
   mended(count: number, all: number, fresh = false) {
     mended.innerHTML = Array.from({ length: all }, (_, i) => `<i class="${i < count ? 'in' : ''} ${fresh && i === count - 1 ? 'new' : ''}"></i>`).join('');
-    mended.setAttribute('aria-label', `${count} of ${all} boat pieces back`);
+    mended.setAttribute('aria-label', `${count} of ${all} questions done`);
   },
   sum(text: string, look: '' | 'good' | 'bad' | 'words' = '') {
     sum.textContent = text;

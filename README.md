@@ -1,14 +1,14 @@
 # Math Island
 
 A small 3D maths game for the browser, by keyboard or by touch. Your boat lies in ten pieces on the beach. Read the sum
-at the top and run to the crate with the right answer to win back a piece. Ten right answers mend the boat, and you
-sail home into the sunset.
+at the top and run to the crate with the right answer to win back a piece. When the boat is whole, you sail home into
+the sunset.
 
-- **Levels:** Easy (add and take away small numbers), Medium (times tables, sharing, two-digit sums) and
-  Hard (bigger tables, mixed sums, take away past a hundred).
+- **Levels:** Easy has five questions: add, sort four numbers, take away, match numbers to dots, and one more of any
+  kind. Medium has ten (times tables, sharing, two-digit sums), and so has Hard (bigger tables, mixed sums).
 - **Hearts:** three. A wrong crate costs one and shows a hint. So does bumping into the crab, which comes out after
   the third right answer. Jump on it to tip it over.
-- **Stars:** three for nine or ten right on the first go, two for six to eight, one for getting home.
+- **Stars:** three for at least nine in ten right on the first go, two for six in ten, one for getting home.
 - **Controls:** arrow keys or WASD and Space, or drag to run and tap to jump. P or Escape pauses.
 
 Everything you see and hear is made in code. There are no picture, model or sound files.
@@ -26,7 +26,7 @@ npm run dev
 
 ## Change it
 
-- The sums and levels: `src/maths.ts`
+- The questions, levels and how many of them: `src/maths.ts`
 - Hearts, stars and when the crab comes out: the top of `src/game.ts`, and `finish()` in the same file
 - Words on the buttons and cards: `src/ui.ts` and `index.html`
 
