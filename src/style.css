@@ -1,22 +1,432 @@
+/* Sand, straw, coral and sea: the island's own colours, the same by day and by night. */
+:root {
+  color-scheme: light;
+  --ink: #12343b;
+  --sand: #fff3d1;
+  --straw: #ffcf3f;
+  --coral: #ff9478;
+  --mint: #86e3b4;
+  --wood: #7a4a25;
+  --edge: 0 4px 0 rgb(18 52 59 / 0.45);
+}
+* {
+  box-sizing: border-box;
+}
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #14181f;
-  color: #fff;
-  font: 16px/1.4 system-ui, sans-serif;
+  background: #57cfd0;
+  color: var(--ink);
+  font: 500 17px/1.4 'Baloo 2', 'Trebuchet MS', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
-
+[hidden] {
+  display: none !important;
+}
 #game {
+  position: fixed;
+  inset: 0;
   display: block;
   touch-action: none; /* dragging plays the game instead of scrolling the page */
 }
-
-#hint {
-  position: fixed;
-  inset: auto 16px 16px;
+button {
+  font: inherit;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: var(--straw);
+  box-shadow: var(--edge);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgb(18 52 59 / 0.45);
+}
+button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+p,
+h1,
+h2,
+h3,
+ul {
   margin: 0;
-  text-align: center;
+}
+
+/* While playing */
+#hud {
+  position: fixed;
+  inset: 0;
+  padding: 10px 12px;
   pointer-events: none;
+  text-align: center;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#hearts,
+#mended {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 11px;
+  border-radius: 22px;
+  background: rgb(18 52 59 / 0.78);
+}
+#hearts {
+  gap: 3px;
+}
+#hearts svg {
+  width: 23px;
+  height: 23px;
+  fill: #ff6a5a;
+}
+#hearts .out {
+  fill: rgb(255 255 255 / 0.25);
+}
+#mended {
+  gap: 4px;
+  flex: 0 1 230px;
+}
+#mended i {
+  flex: 1 1 0;
+  height: 18px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.25);
+}
+#mended .in {
+  background: var(--straw);
+}
+#mended .new {
+  animation: pop 0.6s;
+}
+#pause {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border-radius: 22px;
+  pointer-events: auto;
+}
+#pause svg {
+  display: block;
+  width: 24px;
+  margin: auto;
+}
+#sum {
+  display: inline-block;
+  min-width: 210px;
+  margin-top: 12px;
+  padding: 2px 26px;
+  border: 5px solid var(--wood);
+  border-radius: 22px;
+  background: var(--sand);
+  box-shadow: var(--edge);
+  font-size: clamp(32px, 9vmin, 50px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#sum.good {
+  background: #c9f59b;
+  animation: pop 0.5s;
+}
+#sum.bad {
+  background: #ffc2b3;
+  animation: shake 0.4s;
+}
+#sum.words {
+  font-size: clamp(21px, 5.6vmin, 30px);
+  line-height: 1.7;
+  padding-inline: 18px;
+}
+/* A phone on its side: the sum goes up between the hearts and the pause button. */
+@media (max-height: 480px) {
+  .bar {
+    justify-content: flex-start;
+  }
+  #mended {
+    flex-basis: 130px;
+  }
+  #pause {
+    margin-left: auto;
+  }
+  #sum {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 30px);
+    transform: translateX(-50%);
+    min-width: 170px;
+    margin: 0;
+    padding-inline: 16px;
+    font-size: 30px;
+  }
+}
+#tip {
+  width: fit-content;
+  max-width: min(100%, 430px);
+  margin: 10px auto 0;
+  padding: 5px 16px;
+  border-radius: 16px;
+  background: rgb(18 52 59 / 0.86);
+  color: #fff;
+  text-wrap: balance;
+}
+#jump {
+  position: absolute;
+  right: 22px;
+  bottom: 30px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 19px;
+  opacity: 0.93;
+  pointer-events: auto;
+  touch-action: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  #jump {
+    display: none;
+  }
+}
+#stick {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 112px;
+  margin: -56px;
+  border: 3px solid rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  background: rgb(18 52 59 / 0.25);
+}
+#stick i {
+  position: absolute;
+  inset: 30px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+}
+
+/* Title */
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+#title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: center;
+}
+h1 {
+  margin-top: 3vh;
+  color: var(--straw);
+  font-size: clamp(56px, min(19vw, 21vh), 150px);
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 0 2px var(--ink),
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    2px -2px 0 var(--ink),
+    -2px -2px 0 var(--ink),
+    0 4px 0 var(--ink),
+    0 8px 0 var(--ink),
+    0 11px 0 #0c7f86;
+}
+.choices {
+  width: min(100%, 620px);
+  padding: 14px 16px;
+  border: 5px solid var(--wood);
+  border-radius: 24px;
+  background: var(--sand);
+}
+.choices > p {
+  text-wrap: balance;
+}
+.keys {
+  font-size: 15px;
+}
+#levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+#levels button {
+  padding: 8px 8px 10px;
+  line-height: 1.2;
+}
+#levels button:nth-child(1) {
+  background: var(--mint);
+}
+#levels button:nth-child(3) {
+  background: var(--coral);
+}
+#levels b {
+  display: block;
+  font-size: 23px;
+  font-weight: 800;
+}
+#levels span {
+  display: block;
+  font-size: 15px;
+}
+#levels .best,
+#stars {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.best svg {
+  width: 18px;
+}
+.star {
+  fill: var(--straw);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.star.out {
+  fill: rgb(18 52 59 / 0.15);
+}
+@media (max-width: 480px) {
+  #levels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  #levels button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 5px 14px;
+    text-align: left;
+  }
+  #levels b {
+    flex: none;
+    width: 84px;
+  }
+  #levels span {
+    flex: 1;
+  }
+}
+
+/* Pause, out of hearts, and home again */
+#card {
+  display: grid;
+  place-items: center;
+}
+#card:not(.sunset) {
+  background: rgb(18 52 59 / 0.45);
+}
+#card.sunset {
+  place-items: start center; /* leaves the boat in view */
+}
+@media (min-aspect-ratio: 1/1) {
+  #card.sunset {
+    place-items: center start;
+    padding-left: max(20px, 6vw);
+  }
+}
+.board {
+  width: min(100%, 420px);
+  padding: 20px 20px 24px;
+  border: 5px solid var(--wood);
+  border-radius: 26px;
+  background: var(--sand);
+  text-align: center;
+}
+h2 {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+#stars svg {
+  width: 58px;
+  animation: pop 0.6s backwards;
+}
+#stars svg:nth-child(2) {
+  width: 72px;
+  animation-delay: 0.25s;
+}
+#stars svg:nth-child(3) {
+  animation-delay: 0.5s;
+}
+#card-text {
+  margin-top: 6px;
+}
+#again {
+  margin-top: 12px;
+}
+h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+#again ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+#again li {
+  padding: 1px 12px;
+  border-radius: 12px;
+  background: #ffdf9b;
+  font-weight: 700;
+}
+#actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+#actions button {
+  min-height: 52px;
+  font-size: 20px;
+  font-weight: 700;
+}
+#actions button + button {
+  background: #fff;
+}
+
+@keyframes pop {
+  0% {
+    scale: 0.7;
+  }
+  55% {
+    scale: 1.16;
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    translate: -9px 0;
+  }
+  40%,
+  80% {
+    translate: 9px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
 }

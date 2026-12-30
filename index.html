@@ -3,11 +3,54 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Three.js game starter</title>
+    <title>Math Island</title>
+    <meta
+      name="claude:search"
+      content="Math Island, a small 3D maths game for children. The player is an otter in a straw hat on a sunny low-poly island, reads a sum at the top and runs to the crate with the right answer. Ten right answers mend a boat to sail home. Three levels: adding and taking away, times tables, and mixed. Plays with a keyboard or by touch, and reads like a maths quiz turned into an arcade game."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" />
   </head>
   <body>
-    <canvas id="game"></canvas>
-    <p id="hint">Arrow keys, WASD or drag to move. Space or tap to jump.</p>
+    <canvas id="game" aria-label="The island"></canvas>
+
+    <div id="hud" hidden>
+      <div class="bar">
+        <div id="hearts" role="img"></div>
+        <div id="mended" role="img"></div>
+        <button id="pause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+        </button>
+      </div>
+      <p id="sum" aria-live="polite"></p>
+      <p id="tip" aria-live="polite" hidden></p>
+      <div id="stick" hidden><i></i></div>
+      <button id="jump" type="button" tabindex="-1">Jump</button>
+    </div>
+
+    <section id="title" class="screen">
+      <h1>Math Island</h1>
+      <div class="choices">
+        <p>Your boat is in ten pieces. Run to the crate with the right answer to win each one back, then sail home.</p>
+        <div id="levels"></div>
+        <p class="keys">Drag to run and tap to jump, or use the arrow keys and Space.</p>
+      </div>
+    </section>
+
+    <section id="card" class="screen" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
+      <div class="board">
+        <h2 id="card-title"></h2>
+        <div id="stars" role="img" hidden></div>
+        <p id="card-text"></p>
+        <div id="again" hidden>
+          <h3>Worth another look</h3>
+          <ul></ul>
+        </div>
+        <div id="actions"></div>
+      </div>
+    </section>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

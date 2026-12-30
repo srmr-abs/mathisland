@@ -2,23 +2,20 @@
 
 A small web game: Three.js, TypeScript and Vite. No framework. Needs Node 20.19+ (version 20) or 22.12+.
 
-If `git remote get-url origin` shows `srdj-abs/threejs-game-starter`, this is the starter itself.
-Don't build a game in it. Follow "Make a new game" in README.md first.
+The game is Math Island: README.md says what the player does.
 
 ## Where things are
 
-- `src/game.ts`: the game. Start here.
-- `index.html` and `src/style.css`: the page. Put on-screen text such as a score here, next to `#hint`, and
-  change it from the game with `document.querySelector`.
-- `src/main.ts`: connects the parts.
-- `src/engine/stage.ts`: renderer, scene, camera, lights, resize.
-- `src/engine/loop.ts`: calls `update(dt)` every frame, `dt` in seconds.
-- `src/engine/input.ts`: `input.x`, `input.y`, `input.action`, `input.isDown('KeyE')`. Keyboard, touch and mouse.
-- `src/engine/assets.ts`: `loadTexture`, `loadModel`, `loadSound`. The comment on top shows how to import a file.
-- `src/engine/sound.ts`: `beep()` and `play()`.
-- `src/assets/`: models, images and sounds.
-
-Everything in `src` may be changed or removed. Split `game.ts` into more files as the game grows.
+- `src/game.ts`: the rules, the menus' choices, the camera. Start here.
+- `src/maths.ts`: the sums for each level. No Three.js in it.
+- `src/player.ts`, `src/crates.ts`, `src/crab.ts`, `src/boat.ts`: one file for each thing that moves.
+- `src/layout.ts`: the island's shape, and where the crates and the boat are.
+- `src/scenery.ts`, `src/sky.ts`, `src/water.ts`: what the island looks like. `src/paint.ts` merges coloured shapes
+  into one mesh, `src/label.ts` draws the numbers, `src/sparks.ts` the bits that fly, `src/solids.ts` the collisions.
+- `src/ui.ts`, `index.html`, `src/style.css`: the page around the 3D view.
+- `src/main.ts`: connects the parts, and carries a game over when a new version is published.
+- `src/engine/`: renderer (`stage.ts`), frame loop (`loop.ts`), `input.x`, `input.y` and `input.jump` (`input.ts`),
+  and sounds (`sound.ts`).
 
 ## Commands
 
